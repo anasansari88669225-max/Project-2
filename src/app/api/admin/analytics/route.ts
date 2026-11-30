@@ -2,7 +2,7 @@
  * GET /api/admin/analytics
  * Basic analytics computed from real message/conversation rows:
  * daily volume for the last 14 days, status distribution, and a
- * breakdown of how bot replies were produced (AI / FAQ / placeholder).
+ * breakdown of how bot replies were produced (AI / FAQ / mock provider).
  */
 
 import { db } from "@/lib/db";
@@ -66,10 +66,10 @@ export async function GET() {
       if (row.status in statusCounts) statusCounts[row.status as keyof typeof statusCounts] += 1;
     }
 
-    const replySources = { ai: 0, faq: 0, placeholder: 0, other: 0 };
+    const replySources = { ai: 0, faq: 0, mock: 0, other: 0 };
     for (const message of messages) {
       if (message.role !== "bot") continue;
-      if (message.source === "ai" || message.source === "faq" || message.source === "placeholder") {
+      if (message.source === "ai" || message.source === "faq" || message.source === "mock") {
         replySources[message.source] += 1;
       } else {
         replySources.other += 1;

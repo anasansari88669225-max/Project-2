@@ -36,12 +36,12 @@ interface AnalyticsDTO {
     conversations: number;
   }[];
   statusCounts: { open: number; pending: number; resolved: number };
-  replySources: { ai: number; faq: number; placeholder: number; other: number };
+  replySources: { ai: number; faq: number; mock: number; other: number };
   totals: { messages: number; conversations: number; avgMessagesPerConversation: number };
 }
 
 const STATUS_COLORS = { open: "#10b981", pending: "#f59e0b", resolved: "#a1a1aa" };
-const SOURCE_COLORS = { ai: "#10b981", faq: "#14b8a6", placeholder: "#f59e0b", other: "#a1a1aa" };
+const SOURCE_COLORS = { ai: "#10b981", faq: "#14b8a6", mock: "#f59e0b", other: "#a1a1aa" };
 
 function shortDay(date: string): string {
   try {
@@ -79,7 +79,7 @@ export function AnalyticsView() {
   const sourceData = [
     { name: "AI answers", value: data.replySources.ai, key: "ai" as const },
     { name: "FAQ matches", value: data.replySources.faq, key: "faq" as const },
-    { name: "Placeholder", value: data.replySources.placeholder, key: "placeholder" as const },
+    { name: "Mock provider", value: data.replySources.mock, key: "mock" as const },
     { name: "Greetings/other", value: data.replySources.other, key: "other" as const },
   ];
 
@@ -204,7 +204,7 @@ export function AnalyticsView() {
         <Card className="shadow-sm">
           <CardHeader>
             <CardTitle className="text-base">How replies were produced (last {data.rangeDays} days)</CardTitle>
-            <CardDescription>Honest breakdown: AI, deterministic FAQ matches, or placeholder.</CardDescription>
+            <CardDescription>Honest breakdown: AI, deterministic FAQ matches, or mock provider replies.</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="h-56 w-full">

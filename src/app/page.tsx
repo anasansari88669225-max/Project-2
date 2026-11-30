@@ -79,8 +79,8 @@ export default function Page() {
           <p>SmartSupport AI - local development build</p>
           <p className="flex items-center gap-1.5">
             AI provider:
-            <code className="rounded bg-muted px-1.5 py-0.5 font-mono">GEMINI_API_KEY</code>
-            is not configured - the chatbot answers from stored FAQs only.
+            <span className="rounded bg-muted px-1.5 py-0.5 font-mono">mock response provider</span>
+            - no external AI API is connected; the chatbot answers from stored FAQs only.
           </p>
         </div>
       </footer>

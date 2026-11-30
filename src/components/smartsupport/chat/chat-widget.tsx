@@ -5,7 +5,7 @@
  *
  * Professional floating chat window with welcome message, persisted
  * history (restored from the server), typing indicator, timestamps,
- * source-labelled bot replies (AI / FAQ / setup mode), error handling,
+ * source-labelled bot replies (AI / FAQ / mock provider), error handling,
  * clear-conversation and a human support request dialog.
  *
  * It never pretends AI is connected: the header shows the real AI
@@ -61,7 +61,7 @@ interface SendMessageResponse {
   customerMessage: MessageDTO;
   reply: {
     message: MessageDTO;
-    source: "ai" | "faq" | "placeholder";
+    source: "ai" | "faq" | "mock";
     provider: string;
     configured: boolean;
   };
@@ -82,7 +82,7 @@ function timeLabel(iso: string): string {
 function sourceBadge(source: string | null): string | null {
   if (source === "ai") return "AI answer";
   if (source === "faq") return "From FAQ";
-  if (source === "placeholder") return "Setup mode";
+  if (source === "mock") return "Mock provider";
   return null;
 }
 
@@ -321,7 +321,7 @@ export function ChatWidget({ config }: { config: ChatConfig | null }) {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold leading-tight">{businessName} Assistant</p>
                 <p className="text-[11px] leading-tight text-muted-foreground">
-                  {aiConfigured ? "AI connected" : "Setup mode - FAQ matching only"}
+                  {aiConfigured ? "AI connected" : "Mock provider - FAQ matching only"}
                 </p>
               </div>
               <Button

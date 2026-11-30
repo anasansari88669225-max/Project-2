@@ -24,7 +24,6 @@ export const metadata: Metadata = {
     "chatbot",
     "knowledge base",
     "Next.js",
-    "Gemini",
   ],
   icons: {
     icon: "https://z-cdn.chatglm.cn/z-ai/static/logo.svg",

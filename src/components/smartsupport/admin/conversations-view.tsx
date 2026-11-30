@@ -297,7 +297,7 @@ export function ConversationsView() {
                               ? "AI-generated reply"
                               : message.source === "faq"
                                 ? "Deterministic FAQ match (no AI)"
-                                : "Placeholder - AI not configured"}
+                                : "Mock response provider (no real AI)"}
                           </span>
                         )}
                         <span

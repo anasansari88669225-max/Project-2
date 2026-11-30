@@ -97,13 +97,13 @@ export function OverviewView({ onOpenConversation }: { onOpenConversation: () =>
               <p className="mt-0.5 text-sm text-muted-foreground">
                 {aiConfigured
                   ? `${config?.ai.label} is answering customers using your business knowledge.`
-                  : "The chatbot currently answers only from stored FAQs and honestly reports that no AI is connected. Add GEMINI_API_KEY to .env to enable real AI replies."}
+                  : "The chatbot currently answers only from stored FAQs via the clearly-labeled mock response provider - no external AI API is connected. The provider layer is modular: implement the AIProvider interface in src/lib/ai/provider.ts to connect a real AI."}
               </p>
             </div>
           </div>
           {!aiConfigured && (
             <code className="shrink-0 rounded-md bg-muted px-3 py-1.5 font-mono text-xs">
-              GEMINI_API_KEY=your_key_here
+              src/lib/ai/provider.ts
             </code>
           )}
         </CardContent>

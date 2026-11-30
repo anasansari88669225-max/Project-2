@@ -2,8 +2,8 @@
  * SmartSupport AI - shared types for the AI integration layer.
  *
  * The application only ever talks to an `AIProvider` through these types,
- * so swapping Gemini for another vendor later means writing one new class
- * in provider.ts - nothing else in the app changes.
+ * so adding a real vendor later means writing one new class in provider.ts -
+ * nothing else in the app changes.
  */
 
 /** Roles the AI layer understands when replaying a conversation. */
@@ -46,9 +46,9 @@ export interface KnowledgeContext {
 }
 
 /** How a reply was produced - surfaced honestly in the UI. */
-export type ReplySource = "ai" | "faq" | "placeholder";
+export type ReplySource = "ai" | "faq" | "mock";
 
-export type ProviderId = "gemini" | "placeholder";
+export type ProviderId = "mock" | "custom";
 
 export interface GenerateReplyInput {
   /** Recent conversation history, oldest first, customer mapped to "user". */

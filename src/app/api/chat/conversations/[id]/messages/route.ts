@@ -6,9 +6,9 @@
  *   2. Persist the customer message.
  *   3. Build the business KnowledgeContext from the database.
  *   4. Replay recent history to the active AI provider
- *      (Gemini when GEMINI_API_KEY is set, honest placeholder otherwise).
+ *      (currently the clearly-labeled mock response provider).
  *   5. Persist the bot reply together with its true source
- *      ("ai" | "faq" | "placeholder") and return it.
+ *      ("ai" | "faq" | "mock") and return it.
  *
  * If the AI provider fails, NO fake reply is stored - the API returns
  * an error and the widget surfaces it to the customer.

@@ -128,7 +128,7 @@ export function CustomerDemo() {
                     variant={data?.ai.configured ? "default" : "secondary"}
                     className="rounded-full"
                   >
-                    {data?.ai.configured ? "AI connected" : "Setup mode"}
+                    {data?.ai.configured ? "AI connected" : "Mock provider"}
                   </Badge>
                 </div>
 
