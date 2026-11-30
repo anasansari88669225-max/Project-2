@@ -1,0 +1,123 @@
+// SmartSupport AI - Prisma schema
+// SQLite for local development. Structure is multi-business ready:
+// every domain model carries a businessId FK so future multi-tenant
+// support only requires an auth/business resolution layer on top.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Business {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  email       String?
+  phone       String?
+  address     String?
+  timezone    String   @default("UTC")
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  settings        BusinessSettings?
+  faqs            FAQ[]
+  articles        KnowledgeArticle[]
+  conversations   Conversation[]
+  supportRequests SupportRequest[]
+
+  @@index([slug])
+}
+
+model BusinessSettings {
+  id                 String   @id @default(cuid())
+  businessId         String   @unique
+  business           Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  welcomeMessage     String?
+  businessHours      String? // JSON array: [{ day, hours }]
+  shippingPolicy     String?
+  returnPolicy       String?
+  pricingInfo        String?
+  customInstructions String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model Conversation {
+  id              String   @id @default(cuid())
+  businessId      String
+  business        Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customerName    String?
+  customerEmail   String?
+  status          String   @default("open") // open | pending | resolved
+  handoffRequested Boolean @default(false)
+  handoffStatus   String? // null | requested | acknowledged | resolved
+  createdAt       DateTime @default(now())
+  lastActivityAt  DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  messages         Message[]
+  supportRequests  SupportRequest[]
+
+  @@index([businessId, status])
+  @@index([businessId, lastActivityAt])
+}
+
+model Message {
+  id             String   @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String // customer | bot | system | agent
+  content        String
+  source         String? // ai | faq | placeholder | null (greeting/system)
+  createdAt      DateTime @default(now())
+
+  @@index([conversationId, createdAt])
+  @@index([role])
+}
+
+model FAQ {
+  id         String   @id @default(cuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  question   String
+  answer     String
+  category   String?
+  sortOrder   Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([businessId, sortOrder])
+}
+
+model KnowledgeArticle {
+  id         String   @id @default(cuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  title      String
+  content    String
+  category   String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([businessId, createdAt])
+}
+
+model SupportRequest {
+  id             String   @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  businessId     String
+  business       Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  reason         String?
+  status         String   @default("pending") // pending | acknowledged | resolved
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([businessId, status])
+}
