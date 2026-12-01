@@ -3,15 +3,20 @@
  * Dashboard overview. Every number is a live count from the database.
  */
 
+import type { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { getOrCreateDefaultBusiness } from "@/lib/business";
 import { jsonOk, serverError } from "@/lib/api";
+import { requireAdmin } from "@/lib/admin-auth";
 import { toConversationDTO } from "@/lib/dto";
 
 const RECENT_LIMIT = 6;
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const guard = requireAdmin(req);
+    if (!guard.ok) return guard.response;
+
     const business = await getOrCreateDefaultBusiness();
 
     const [

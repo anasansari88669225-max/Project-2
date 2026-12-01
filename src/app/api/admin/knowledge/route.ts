@@ -8,10 +8,14 @@ import { db } from "@/lib/db";
 import { getOrCreateDefaultBusiness } from "@/lib/business";
 import { knowledgeArticleSchema } from "@/lib/validation";
 import { jsonOk, readJson, serverError, validationError } from "@/lib/api";
+import { requireAdmin } from "@/lib/admin-auth";
 import { toArticleDTO } from "@/lib/dto";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const guard = requireAdmin(req);
+    if (!guard.ok) return guard.response;
+
     const business = await getOrCreateDefaultBusiness();
     const articles = await db.knowledgeArticle.findMany({
       where: { businessId: business.id },
@@ -25,6 +29,9 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
+    const guard = requireAdmin(req);
+    if (!guard.ok) return guard.response;
+
     const body = await readJson(req);
     const parsed = knowledgeArticleSchema.safeParse(body ?? {});
     if (!parsed.success) return validationError(parsed.error);

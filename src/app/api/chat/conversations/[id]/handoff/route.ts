@@ -1,12 +1,12 @@
 /**
  * POST /api/chat/conversations/[id]/handoff
  * Customer asks for a human. Creates a SupportRequest, flags the
- * conversation, drops it into "pending" status and leaves a visible
- * system message in the thread.
+ * conversation, moves it into "pending" and leaves a visible system message.
  */
 
 import type { NextRequest } from "next/server";
 import { db } from "@/lib/db";
+import { getOrCreateDefaultBusiness } from "@/lib/business";
 import { handoffSchema } from "@/lib/validation";
 import { rateLimit } from "@/lib/rate-limit";
 import {
@@ -18,6 +18,7 @@ import {
   serverError,
   validationError,
 } from "@/lib/api";
+import { checkConversationAccess, withOwnerCookie } from "@/lib/conversation-auth";
 import { toMessageDTO, toSupportRequestDTO } from "@/lib/dto";
 
 type Params = { params: Promise<{ id: string }> };
@@ -27,6 +28,7 @@ const RATE_LIMIT = 5; // handoff requests per 10 minutes per IP
 export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
+    const business = await getOrCreateDefaultBusiness();
 
     const ip = getClientIp(req);
     const limit = rateLimit(`handoff:${ip}`, RATE_LIMIT, 10 * 60 * 1000);
@@ -36,8 +38,13 @@ export async function POST(req: NextRequest, { params }: Params) {
     const parsed = handoffSchema.safeParse(body ?? {});
     if (!parsed.success) return validationError(parsed.error);
 
-    const conversation = await db.conversation.findUnique({ where: { id } });
+    const conversation = await db.conversation.findFirst({
+      where: { id, businessId: business.id },
+    });
     if (!conversation) return notFound("Conversation");
+
+    const access = await checkConversationAccess(req, conversation);
+    if (!access.ok) return access.response;
 
     const customerName = parsed.data.customerName?.trim() || undefined;
     const customerEmail = parsed.data.customerEmail?.trim() || undefined;
@@ -52,7 +59,6 @@ export async function POST(req: NextRequest, { params }: Params) {
       },
     });
 
-    // Capture contact details the customer provided with the request.
     await db.conversation.update({
       where: { id: conversation.id },
       data: {
@@ -60,7 +66,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         customerEmail: customerEmail ?? conversation.customerEmail,
         handoffRequested: true,
         handoffStatus: "requested",
-        status: conversation.status === "resolved" ? "pending" : conversation.status,
+        status: "pending",
         lastActivityAt: new Date(),
       },
     });
@@ -75,12 +81,15 @@ export async function POST(req: NextRequest, { params }: Params) {
       },
     });
 
-    return jsonOk(
-      {
-        supportRequest: toSupportRequestDTO(supportRequest),
-        message: toMessageDTO(systemMessage),
-      },
-      201
+    return withOwnerCookie(
+      jsonOk(
+        {
+          supportRequest: toSupportRequestDTO(supportRequest),
+          message: toMessageDTO(systemMessage),
+        },
+        201
+      ),
+      access.ownerToken
     );
   } catch (error) {
     return serverError("chat.handoff", error);

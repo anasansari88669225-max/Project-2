@@ -13,10 +13,14 @@ import {
   serverError,
   validationError,
 } from "@/lib/api";
+import { requireAdmin } from "@/lib/admin-auth";
 import { toFaqDTO } from "@/lib/dto";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const guard = requireAdmin(req);
+    if (!guard.ok) return guard.response;
+
     const business = await getOrCreateDefaultBusiness();
     const faqs = await db.fAQ.findMany({
       where: { businessId: business.id },
@@ -30,6 +34,9 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
+    const guard = requireAdmin(req);
+    if (!guard.ok) return guard.response;
+
     const body = await readJson(req);
     const parsed = faqSchema.safeParse(body ?? {});
     if (!parsed.success) return validationError(parsed.error);

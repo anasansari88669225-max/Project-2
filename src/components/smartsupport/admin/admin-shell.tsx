@@ -2,7 +2,7 @@
 
 /**
  * SmartSupport AI - admin dashboard shell.
- * Dark sidebar navigation with the six dashboard sections; collapses
+ * Dark sidebar navigation with the seven dashboard sections; collapses
  * to a scrollable top nav on mobile.
  */
 
@@ -12,6 +12,7 @@ import {
   BarChart3,
   BookOpen,
   Bot,
+  Headset,
   HelpCircle,
   LayoutDashboard,
   MessagesSquare,
@@ -25,6 +26,7 @@ import { KnowledgeView } from "./knowledge-view";
 import { FaqView } from "./faq-view";
 import { SettingsView } from "./settings-view";
 import { AnalyticsView } from "./analytics-view";
+import { SupportRequestsView } from "./support-requests-view";
 
 export type AdminSection =
   | "overview"
@@ -32,7 +34,8 @@ export type AdminSection =
   | "knowledge"
   | "faqs"
   | "settings"
-  | "analytics";
+  | "analytics"
+  | "support";
 
 const SECTIONS: { id: AdminSection; label: string; icon: typeof LayoutDashboard; hint: string }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard, hint: "Live metrics and recent activity" },
@@ -41,6 +44,7 @@ const SECTIONS: { id: AdminSection; label: string; icon: typeof LayoutDashboard;
   { id: "faqs", label: "FAQs", icon: HelpCircle, hint: "Quick answers matched instantly" },
   { id: "settings", label: "Business Settings", icon: Settings2, hint: "Profile, policies and instructions" },
   { id: "analytics", label: "Analytics", icon: BarChart3, hint: "Volume, statuses and reply sources" },
+  { id: "support", label: "Support requests", icon: Headset, hint: "Acknowledge and resolve escalations" },
 ];
 
 export function AdminShell() {
@@ -137,6 +141,7 @@ export function AdminShell() {
           {section === "faqs" && <FaqView />}
           {section === "settings" && <SettingsView />}
           {section === "analytics" && <AnalyticsView />}
+          {section === "support" && <SupportRequestsView />}
         </main>
       </div>
     </div>

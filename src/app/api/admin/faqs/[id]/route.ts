@@ -5,25 +5,32 @@
 
 import type { NextRequest } from "next/server";
 import { db } from "@/lib/db";
+import { getOrCreateDefaultBusiness } from "@/lib/business";
 import { faqSchema } from "@/lib/validation";
 import { jsonOk, notFound, readJson, serverError, validationError } from "@/lib/api";
+import { requireAdmin } from "@/lib/admin-auth";
 import { toFaqDTO } from "@/lib/dto";
 
 type Params = { params: Promise<{ id: string }> };
 
 export async function PUT(req: NextRequest, { params }: Params) {
   try {
+    const guard = requireAdmin(req);
+    if (!guard.ok) return guard.response;
+    const business = await getOrCreateDefaultBusiness();
     const { id } = await params;
 
     const body = await readJson(req);
     const parsed = faqSchema.safeParse(body ?? {});
     if (!parsed.success) return validationError(parsed.error);
 
-    const existing = await db.fAQ.findUnique({ where: { id } });
+    const existing = await db.fAQ.findFirst({
+      where: { id, businessId: business.id },
+    });
     if (!existing) return notFound("FAQ");
 
-    const faq = await db.fAQ.update({
-      where: { id },
+    await db.fAQ.updateMany({
+      where: { id, businessId: business.id },
       data: {
         question: parsed.data.question,
         answer: parsed.data.answer,
@@ -32,20 +39,26 @@ export async function PUT(req: NextRequest, { params }: Params) {
       },
     });
 
+    const faq = await db.fAQ.findFirst({ where: { id, businessId: business.id } });
+    if (!faq) return notFound("FAQ");
     return jsonOk({ faq: toFaqDTO(faq) });
   } catch (error) {
     return serverError("admin.faqs.update", error);
   }
 }
 
-export async function DELETE(_req: NextRequest, { params }: Params) {
+export async function DELETE(req: NextRequest, { params }: Params) {
   try {
+    const guard = requireAdmin(req);
+    if (!guard.ok) return guard.response;
+    const business = await getOrCreateDefaultBusiness();
     const { id } = await params;
 
-    const existing = await db.fAQ.findUnique({ where: { id } });
-    if (!existing) return notFound("FAQ");
+    const result = await db.fAQ.deleteMany({
+      where: { id, businessId: business.id },
+    });
+    if (result.count === 0) return notFound("FAQ");
 
-    await db.fAQ.delete({ where: { id } });
     return jsonOk({ deleted: true });
   } catch (error) {
     return serverError("admin.faqs.delete", error);

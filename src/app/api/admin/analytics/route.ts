@@ -5,14 +5,26 @@
  * breakdown of how bot replies were produced (AI / FAQ / mock provider).
  */
 
+import type { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { getOrCreateDefaultBusiness } from "@/lib/business";
 import { jsonOk, serverError } from "@/lib/api";
+import { requireAdmin } from "@/lib/admin-auth";
 
 const DAYS = 14;
 
-export async function GET() {
+function localDayKey(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+export async function GET(req: NextRequest) {
   try {
+    const guard = requireAdmin(req);
+    if (!guard.ok) return guard.response;
+
     const business = await getOrCreateDefaultBusiness();
 
     const since = new Date();
@@ -34,12 +46,12 @@ export async function GET() {
       }),
     ]);
 
-    // Day buckets keyed by YYYY-MM-DD (UTC-safe local date labels).
+    // Day buckets keyed by the server's local calendar day, matching `since`.
     const dayKeys: string[] = [];
     for (let i = 0; i < DAYS; i++) {
       const date = new Date(since);
       date.setDate(since.getDate() + i);
-      dayKeys.push(date.toISOString().slice(0, 10));
+      dayKeys.push(localDayKey(date));
     }
 
     const daily = dayKeys.map((day) => ({
@@ -51,11 +63,11 @@ export async function GET() {
     const index = new Map(daily.map((entry, i) => [entry.date, i]));
 
     for (const conversation of conversations) {
-      const bucket = daily[index.get(conversation.createdAt.toISOString().slice(0, 10)) ?? -1];
+      const bucket = daily[index.get(localDayKey(conversation.createdAt)) ?? -1];
       if (bucket) bucket.conversations += 1;
     }
     for (const message of messages) {
-      const bucket = daily[index.get(message.createdAt.toISOString().slice(0, 10)) ?? -1];
+      const bucket = daily[index.get(localDayKey(message.createdAt)) ?? -1];
       if (!bucket) continue;
       if (message.role === "customer") bucket.customerMessages += 1;
       else if (message.role === "bot") bucket.botMessages += 1;

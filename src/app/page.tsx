@@ -12,6 +12,7 @@ import { Bot, MessagesSquare, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CustomerDemo } from "@/components/smartsupport/chat/customer-demo";
 import { AdminShell } from "@/components/smartsupport/admin/admin-shell";
+import { AdminAuthGate } from "@/components/smartsupport/admin/admin-auth-gate";
 
 type Mode = "chat" | "admin";
 
@@ -70,7 +71,13 @@ export default function Page() {
 
       {/* Content */}
       <main className="flex-1">
-        {mode === "chat" ? <CustomerDemo /> : <AdminShell />}
+        {mode === "chat" ? (
+          <CustomerDemo />
+        ) : (
+          <AdminAuthGate>
+            <AdminShell />
+          </AdminAuthGate>
+        )}
       </main>
 
       {/* Sticky footer */}
@@ -79,8 +86,8 @@ export default function Page() {
           <p>SmartSupport AI - local development build</p>
           <p className="flex items-center gap-1.5">
             AI provider:
-            <span className="rounded bg-muted px-1.5 py-0.5 font-mono">mock response provider</span>
-            - no external AI API is connected; the chatbot answers from stored FAQs only.
+            <span className="rounded bg-muted px-1.5 py-0.5 font-mono">Gemini when configured</span>
+            - without an API key the chatbot falls back to stored FAQs only.
           </p>
         </div>
       </footer>

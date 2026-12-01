@@ -8,6 +8,11 @@
     ],
     "allowJs": true,
     "skipLibCheck": true,
+    "types": [
+      "node",
+      "react",
+      "react-dom"
+    ],
     "strict": true,
     "noEmit": true,
     "noImplicitAny": false,
@@ -37,6 +42,8 @@
     ".next/dev/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    "examples",
+    ".next"
   ]
 }

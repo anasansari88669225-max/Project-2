@@ -78,7 +78,7 @@ export function SettingsView() {
   const [draft, setDraft] = useState<FormState | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["admin-business"],
     queryFn: () => api<{ business: BusinessDTO }>("/api/admin/business"),
   });
@@ -115,14 +115,28 @@ export function SettingsView() {
         }),
       });
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       toast({ title: "Business settings saved" });
       setError(null);
-      void queryClient.invalidateQueries({ queryKey: ["admin-business"] });
+      await queryClient.invalidateQueries({ queryKey: ["admin-business"] });
+      setDraft(null);
       void queryClient.invalidateQueries({ queryKey: ["chat-config"] });
     },
     onError: (mutationError: Error) => setError(mutationError.message),
   });
+
+  if (isError) {
+    return (
+      <Card>
+        <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
+          <p className="text-sm text-muted-foreground">Could not load business settings.</p>
+          <Button variant="outline" size="sm" onClick={() => void refetch()}>
+            Retry
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
 
   if (isLoading || !form) {
     return (

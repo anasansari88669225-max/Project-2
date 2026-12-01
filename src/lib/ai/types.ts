@@ -48,7 +48,7 @@ export interface KnowledgeContext {
 /** How a reply was produced - surfaced honestly in the UI. */
 export type ReplySource = "ai" | "faq" | "mock";
 
-export type ProviderId = "mock" | "custom";
+export type ProviderId = "mock" | "gemini" | "custom";
 
 export interface GenerateReplyInput {
   /** Recent conversation history, oldest first, customer mapped to "user". */

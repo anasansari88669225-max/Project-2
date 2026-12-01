@@ -1,10 +1,24 @@
 :81 {
-	@transform_port_query {
-		query XTransformPort=*
+	# Optional dev-only port override. ONLY explicitly listed ports are allowed;
+	# an arbitrary caller-supplied port must never be proxied.
+	@app_port {
+		query XTransformPort=3000
+	}
+	@extra_port {
+		query XTransformPort=3001
 	}
 
-	handle @transform_port_query {
-		reverse_proxy localhost:{query.XTransformPort} {
+	handle @app_port {
+		reverse_proxy localhost:3000 {
+			header_up Host {host}
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	handle @extra_port {
+		reverse_proxy localhost:3001 {
 			header_up Host {host}
 			header_up X-Forwarded-For {remote_host}
 			header_up X-Forwarded-Proto {scheme}

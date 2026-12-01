@@ -44,7 +44,7 @@ export function FaqView() {
   const [form, setForm] = useState<FaqForm>(EMPTY);
   const [error, setError] = useState<string | null>(null);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["admin-faqs"],
     queryFn: () => api<{ faqs: FAQDTO[] }>("/api/admin/faqs"),
   });
@@ -125,6 +125,15 @@ export function FaqView() {
             <Skeleton key={index} className="h-24 w-full" />
           ))}
         </div>
+      ) : isError ? (
+        <Card>
+          <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
+            <p className="text-sm text-muted-foreground">Could not load FAQs.</p>
+            <Button variant="outline" size="sm" onClick={() => void refetch()}>
+              Retry
+            </Button>
+          </CardContent>
+        </Card>
       ) : faqs.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-16 text-center">

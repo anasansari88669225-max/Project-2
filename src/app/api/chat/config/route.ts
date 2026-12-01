@@ -4,18 +4,22 @@
  * AI status. No secrets are exposed - only whether a provider is active.
  */
 
-import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
 import { getOrCreateDefaultBusiness } from "@/lib/business";
 import { getAIProvider } from "@/lib/ai/provider";
-import { serverError } from "@/lib/api";
+import { getClientIp, jsonOk, rateLimitedResponse, serverError } from "@/lib/api";
+import { rateLimit } from "@/lib/rate-limit";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const limit = rateLimit(`chat-config:${getClientIp(req)}`, 120, 60 * 1000);
+    if (!limit.ok) return rateLimitedResponse(limit.retryAfterSec);
+
     const business = await getOrCreateDefaultBusiness();
     const settings = business.settings;
     const provider = getAIProvider();
 
-    return NextResponse.json({
+    return jsonOk({
       business: {
         id: business.id,
         name: business.name,

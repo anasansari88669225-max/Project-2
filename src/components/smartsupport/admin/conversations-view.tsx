@@ -12,6 +12,7 @@ import { Bot, MessagesSquare, UserRound, UserRoundCog } from "lucide-react";
 import { api } from "@/lib/api-client";
 import type { ConversationDTO, MessageDTO, SupportRequestDTO } from "@/lib/dto";
 import { useToast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -57,7 +58,7 @@ export function ConversationsView() {
   const [filter, setFilter] = useState("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["admin-conversations", filter],
     queryFn: () =>
       api<ConversationListResponse>(
@@ -117,6 +118,15 @@ export function ConversationsView() {
             <Skeleton key={index} className="h-20 w-full" />
           ))}
         </div>
+      ) : isError ? (
+        <Card>
+          <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
+            <p className="text-sm text-muted-foreground">Could not load conversations.</p>
+            <Button variant="outline" size="sm" onClick={() => void refetch()}>
+              Retry
+            </Button>
+          </CardContent>
+        </Card>
       ) : conversations.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-16 text-center">

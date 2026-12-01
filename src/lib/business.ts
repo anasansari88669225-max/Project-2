@@ -84,14 +84,10 @@ const DEFAULT_ARTICLES: { title: string; content: string; category: string }[] =
 
 /** Get the default business, creating it with starter content on first run. */
 export async function getOrCreateDefaultBusiness() {
-  const existing = await db.business.findFirst({
+  // Upsert avoids a find-then-create race on concurrent first requests.
+  const business = await db.business.upsert({
     where: { slug: DEFAULT_BUSINESS_SLUG },
-    include: { settings: true },
-  });
-  if (existing) return existing;
-
-  const business = await db.business.create({
-    data: {
+    create: {
       name: "Aurora Home Goods",
       slug: DEFAULT_BUSINESS_SLUG,
       description:
@@ -122,6 +118,7 @@ export async function getOrCreateDefaultBusiness() {
         create: DEFAULT_ARTICLES,
       },
     },
+    update: {},
     include: { settings: true },
   });
 

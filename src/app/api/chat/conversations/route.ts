@@ -18,6 +18,7 @@ import {
   validationError,
 } from "@/lib/api";
 import { toConversationDTO, toMessageDTO } from "@/lib/dto";
+import { generateOwnerToken, withOwnerCookie } from "@/lib/conversation-auth";
 
 const RATE_LIMIT = 10; // new conversations per 10 minutes per IP
 
@@ -36,11 +37,13 @@ export async function POST(req: NextRequest) {
     const customerName = parsed.data.customerName?.trim() || undefined;
     const customerEmail = parsed.data.customerEmail?.trim() || undefined;
 
+    const ownerToken = generateOwnerToken();
     const conversation = await db.conversation.create({
       data: {
         businessId: business.id,
         customerName,
         customerEmail,
+        ownerToken,
       },
     });
 
@@ -56,12 +59,15 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    return jsonOk(
-      {
-        conversation: toConversationDTO(conversation),
-        messages: [toMessageDTO(message)],
-      },
-      201
+    return withOwnerCookie(
+      jsonOk(
+        {
+          conversation: toConversationDTO(conversation),
+          messages: [toMessageDTO(message)],
+        },
+        201
+      ),
+      ownerToken
     );
   } catch (error) {
     return serverError("chat.conversations.create", error);

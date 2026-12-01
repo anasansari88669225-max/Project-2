@@ -25,6 +25,7 @@ import {
 import { format } from "date-fns";
 import { api } from "@/lib/api-client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
 interface AnalyticsDTO {
@@ -52,11 +53,24 @@ function shortDay(date: string): string {
 }
 
 export function AnalyticsView() {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["admin-analytics"],
     queryFn: () => api<AnalyticsDTO>("/api/admin/analytics"),
     refetchInterval: 60_000,
   });
+
+  if (isError) {
+    return (
+      <Card>
+        <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
+          <p className="text-sm text-muted-foreground">Could not load analytics.</p>
+          <Button variant="outline" size="sm" onClick={() => void refetch()}>
+            Retry
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
 
   if (isLoading || !data) {
     return (
@@ -71,9 +85,9 @@ export function AnalyticsView() {
   }
 
   const statusData = [
-    { name: "Open", value: data.statusCounts.open },
-    { name: "Awaiting human", value: data.statusCounts.pending },
-    { name: "Resolved", value: data.statusCounts.resolved },
+    { name: "Open", key: "open" as const, value: data.statusCounts.open },
+    { name: "Awaiting human", key: "pending" as const, value: data.statusCounts.pending },
+    { name: "Resolved", key: "resolved" as const, value: data.statusCounts.resolved },
   ].filter((entry) => entry.value > 0);
 
   const sourceData = [
@@ -187,7 +201,7 @@ export function AnalyticsView() {
                       {statusData.map((entry) => (
                         <Cell
                           key={entry.name}
-                          fill={STATUS_COLORS[entry.name as keyof typeof STATUS_COLORS] ?? "#a1a1aa"}
+                          fill={STATUS_COLORS[entry.key]}
                         />
                       ))}
                     </Pie>

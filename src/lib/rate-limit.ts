@@ -27,11 +27,15 @@ export interface RateLimitResult {
 export function rateLimit(key: string, limit: number, windowMs: number): RateLimitResult {
   const now = Date.now();
 
-  // Opportunistic cleanup so the map cannot grow unbounded.
-  if (buckets.size > MAX_KEYS) {
+  // Opportunistic cleanup, plus a hard cap so the map cannot grow unbounded.
+  if (buckets.size > MAX_KEYS / 2) {
     for (const [mapKey, bucket] of buckets) {
       if (bucket.resetAt <= now) buckets.delete(mapKey);
     }
+  }
+  if (buckets.size >= MAX_KEYS) {
+    const oldest = buckets.keys().next().value;
+    if (oldest !== undefined) buckets.delete(oldest);
   }
 
   const bucket = buckets.get(key);

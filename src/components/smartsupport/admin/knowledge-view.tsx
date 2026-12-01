@@ -43,7 +43,7 @@ export function KnowledgeView() {
   const [form, setForm] = useState<ArticleForm>(EMPTY);
   const [error, setError] = useState<string | null>(null);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["admin-knowledge"],
     queryFn: () => api<{ articles: ArticleDTO[] }>("/api/admin/knowledge"),
   });
@@ -122,6 +122,15 @@ export function KnowledgeView() {
             <Skeleton key={index} className="h-28 w-full" />
           ))}
         </div>
+      ) : isError ? (
+        <Card>
+          <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
+            <p className="text-sm text-muted-foreground">Could not load knowledge articles.</p>
+            <Button variant="outline" size="sm" onClick={() => void refetch()}>
+              Retry
+            </Button>
+          </CardContent>
+        </Card>
       ) : articles.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-16 text-center">

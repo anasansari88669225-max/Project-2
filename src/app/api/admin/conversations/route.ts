@@ -7,12 +7,16 @@ import type { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { getOrCreateDefaultBusiness } from "@/lib/business";
 import { jsonOk, serverError } from "@/lib/api";
+import { requireAdmin } from "@/lib/admin-auth";
 import { toConversationDTO } from "@/lib/dto";
 
 const PAGE_SIZE = 50;
 
 export async function GET(req: NextRequest) {
   try {
+    const guard = requireAdmin(req);
+    if (!guard.ok) return guard.response;
+
     const business = await getOrCreateDefaultBusiness();
 
     const status = req.nextUrl.searchParams.get("status");

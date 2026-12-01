@@ -7,10 +7,19 @@
 
 import { NextRequest, NextResponse } from "next/server";
 
+/**
+ * Client IP for rate limiting. Forwarded headers are only trusted when the
+ * deployment explicitly marks a reverse proxy as trusted, otherwise a caller
+ * could rotate `X-Forwarded-For` to bypass every limiter.
+ */
 export function getClientIp(req: NextRequest): string {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim();
-  return req.headers.get("x-real-ip") ?? "unknown";
+  if (process.env.TRUST_PROXY === "1") {
+    const forwarded = req.headers.get("x-forwarded-for");
+    if (forwarded) return forwarded.split(",")[0].trim();
+    const real = req.headers.get("x-real-ip");
+    if (real) return real;
+  }
+  return "local-client";
 }
 
 export function jsonOk<T>(data: T, status = 200): NextResponse {

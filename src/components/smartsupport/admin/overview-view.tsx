@@ -66,7 +66,7 @@ function StatCard({
 }
 
 export function OverviewView({ onOpenConversation }: { onOpenConversation: () => void }) {
-  const { data: stats, isLoading } = useQuery({
+  const { data: stats, isLoading, isError, refetch } = useQuery({
     queryKey: ["admin-stats"],
     queryFn: () => api<StatsDTO>("/api/admin/stats"),
     refetchInterval: 30_000,
@@ -78,6 +78,19 @@ export function OverviewView({ onOpenConversation }: { onOpenConversation: () =>
   });
 
   const aiConfigured = config?.ai.configured ?? false;
+
+  if (isError) {
+    return (
+      <Card>
+        <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
+          <p className="text-sm text-muted-foreground">Could not load dashboard statistics.</p>
+          <Button variant="outline" size="sm" onClick={() => void refetch()}>
+            Retry
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -97,13 +110,13 @@ export function OverviewView({ onOpenConversation }: { onOpenConversation: () =>
               <p className="mt-0.5 text-sm text-muted-foreground">
                 {aiConfigured
                   ? `${config?.ai.label} is answering customers using your business knowledge.`
-                  : "The chatbot currently answers only from stored FAQs via the clearly-labeled mock response provider - no external AI API is connected. The provider layer is modular: implement the AIProvider interface in src/lib/ai/provider.ts to connect a real AI."}
+                  : "No Gemini API key is configured, so the chatbot currently answers only from stored FAQs via the clearly-labeled mock provider. Add GEMINI_API_KEY to .env and restart the server to enable Gemini."}
               </p>
             </div>
           </div>
           {!aiConfigured && (
             <code className="shrink-0 rounded-md bg-muted px-3 py-1.5 font-mono text-xs">
-              src/lib/ai/provider.ts
+              GEMINI_API_KEY in .env
             </code>
           )}
         </CardContent>

@@ -57,6 +57,9 @@ model Conversation {
   status          String   @default("open") // open | pending | resolved
   handoffRequested Boolean @default(false)
   handoffStatus   String? // null | requested | acknowledged | resolved
+  // Possession token for customer-side authorization (httpOnly cookie).
+  // Null on legacy rows; claimed server-side on first authenticated access.
+  ownerToken      String?
   createdAt       DateTime @default(now())
   lastActivityAt  DateTime @default(now())
   updatedAt       DateTime @updatedAt

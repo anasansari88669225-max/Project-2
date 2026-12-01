@@ -95,6 +95,7 @@ export function ChatWidget({ config }: { config: ChatConfig | null }) {
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const [failedMessageIds, setFailedMessageIds] = useState<Set<string>>(new Set());
   const [handoffOpen, setHandoffOpen] = useState(false);
   const [handoffName, setHandoffName] = useState("");
   const [handoffEmail, setHandoffEmail] = useState("");
@@ -132,8 +133,13 @@ export function ChatWidget({ config }: { config: ChatConfig | null }) {
           setMessages(data.messages);
         }
       } catch {
-        // Conversation was cleared server-side; start fresh.
+        // Stored id is stale or no longer owned by this browser: start fresh.
         localStorage.removeItem(STORAGE_KEY);
+        if (!cancelled) {
+          setConversationId(null);
+          setMessages([]);
+          void startConversation();
+        }
       } finally {
         if (!cancelled) setLoadingHistory(false);
       }
@@ -176,14 +182,15 @@ export function ChatWidget({ config }: { config: ChatConfig | null }) {
     const content = input.trim();
     if (!content || sending) return;
 
-    if (!conversationId) {
-      const id = await startConversation();
-      if (!id) return;
+    let activeId = conversationId;
+    if (!activeId) {
+      activeId = await startConversation();
+      if (!activeId) return;
     }
 
     const optimistic: MessageDTO = {
       id: `temp-${Date.now()}`,
-      conversationId: conversationId ?? "",
+      conversationId: activeId,
       role: "customer",
       content,
       source: null,
@@ -195,17 +202,23 @@ export function ChatWidget({ config }: { config: ChatConfig | null }) {
 
     try {
       const data = await api<SendMessageResponse>(
-        `/api/chat/conversations/${conversationId}/messages`,
+        `/api/chat/conversations/${activeId}/messages`,
         { method: "POST", body: JSON.stringify({ content }) }
       );
       setMessages((prev) => {
         const withoutTemp = prev.filter((message) => message.id !== optimistic.id);
         return [...withoutTemp, data.customerMessage, data.reply.message];
       });
+      setFailedMessageIds((prev) => {
+        if (!prev.has(optimistic.id)) return prev;
+        const next = new Set(prev);
+        next.delete(optimistic.id);
+        return next;
+      });
     } catch (error) {
-      // Roll back the optimistic bubble; keep the text so nothing is lost.
-      setMessages((prev) => prev.filter((message) => message.id !== optimistic.id));
-      setInput(content);
+      // Nothing was persisted by the server, so keep the bubble marked as
+      // failed instead of rolling back and risking a duplicate on retry.
+      setFailedMessageIds((prev) => new Set(prev).add(optimistic.id));
       toast({
         variant: "destructive",
         title: "Message not delivered",
@@ -219,6 +232,7 @@ export function ChatWidget({ config }: { config: ChatConfig | null }) {
   async function clearConversation() {
     if (!conversationId) {
       setMessages([]);
+      setFailedMessageIds(new Set());
       localStorage.removeItem(STORAGE_KEY);
       setOpen(false);
       return;
@@ -231,6 +245,7 @@ export function ChatWidget({ config }: { config: ChatConfig | null }) {
     localStorage.removeItem(STORAGE_KEY);
     setConversationId(null);
     setMessages([]);
+    setFailedMessageIds(new Set());
     setOpen(false);
     toast({ title: "Conversation cleared", description: "A fresh chat will start next time." });
   }
@@ -407,6 +422,11 @@ export function ChatWidget({ config }: { config: ChatConfig | null }) {
                       }`}
                     >
                       {message.content}
+                      {failedMessageIds.has(message.id) && (
+                        <span className="mt-1 block text-[10px] font-medium text-destructive-foreground/80">
+                          Not delivered - please try again
+                        </span>
+                      )}
                     </div>
                     <span
                       className={`mt-1 text-[10px] text-muted-foreground/70 ${

@@ -14,6 +14,10 @@ const optionalEmail = z
   .optional()
   .or(z.literal(""));
 
+export const adminLoginSchema = z.object({
+  password: z.string().min(1, "Password is required").max(200),
+});
+
 export const createConversationSchema = z.object({
   customerName: z.string().trim().max(80).optional().or(z.literal("")),
   customerEmail: optionalEmail,

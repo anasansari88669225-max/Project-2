@@ -1,25 +1,25 @@
 /**
  * SmartSupport AI - AI provider implementation.
  *
- * IMPORTANT: There is NO external AI API integration in this file.
- * The active provider is a MOCK RESPONSE PROVIDER - clearly labeled,
- * deterministic, and honest. It never pretends to be real AI.
+ * Two providers are available:
+ *   - GeminiProvider: live Gemini replies when GEMINI_API_KEY is set.
+ *   - MockResponseProvider: deterministic FAQ fallback when no key is set,
+ *     clearly labeled and honest so the app still works locally.
  *
- * HOW TO INTEGRATE A REAL AI PROVIDER LATER (architecture is ready):
- *   - Implement the `AIProvider` interface from ./types (one class,
- *     one `generateReply` method).
- *   - Instantiate it inside `getAIProvider()` below.
- *   - Nothing else in the app needs to change: every route and component
- *     already goes through this module, server-side only.
+ * Both implement the same `AIProvider` interface, so routes and components
+ * never need to know which provider is active. Everything here is
+ * server-side only; the API key is never sent to the browser.
  *
- * Mock provider behaviour (current):
+ * Mock provider behaviour:
  *   1. Deterministic keyword match against the business's saved FAQ
  *      entries -> answers with the stored FAQ answer.
  *   2. Otherwise -> an honest "mock provider" reply that lists FAQ
  *      topics and explains no real AI is connected yet.
  */
 
+import { buildSystemPrompt } from "./prompts";
 import {
+  AIProviderError,
   type AIProvider,
   type FAQEntry,
   type GenerateReplyInput,
@@ -76,7 +76,7 @@ export function findFaqMatch(query: string, faqs: FAQEntry[]): FaqMatch | null {
 /* Mock response provider (TEMPORARY - clearly labeled, no fake AI)    */
 /* ------------------------------------------------------------------ */
 
-const MOCK_PROVIDER_LABEL = "Mock response provider (temporary — no external AI connected)";
+const MOCK_PROVIDER_LABEL = "Mock response provider (no Gemini API key configured)";
 
 class MockResponseProvider implements AIProvider {
   readonly id = "mock" as const;
@@ -120,9 +120,125 @@ class MockResponseProvider implements AIProvider {
       providerLabel: this.label,
       configured: false,
       source: "mock",
-      note: "Mock response provider is active. A real AI provider can be integrated in src/lib/ai/provider.ts without touching any other code.",
+      note: "Mock response provider is active because GEMINI_API_KEY is not configured. Add the key to .env and restart the server to enable Gemini.",
     };
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Google Gemini provider (server-side only)                           */
+/* ------------------------------------------------------------------ */
+
+const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
+const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
+const GEMINI_TIMEOUT_MS = 30_000;
+
+interface GeminiResponse {
+  candidates?: Array<{
+    content?: { parts?: Array<{ text?: string }> };
+    finishReason?: string;
+  }>;
+  promptFeedback?: { blockReason?: string };
+  error?: { message?: string };
+}
+
+class GeminiProvider implements AIProvider {
+  readonly id = "gemini" as const;
+  readonly label: string;
+  readonly configured = true;
+  private readonly apiKey: string;
+  private readonly model: string;
+
+  constructor(apiKey: string, model: string) {
+    this.apiKey = apiKey;
+    this.model = model;
+    this.label = `Google Gemini (${model})`;
+  }
+
+  async generateReply(input: GenerateReplyInput): Promise<GenerateReplyResult> {
+    const contents = input.messages
+      .filter((message) => message.content.trim().length > 0)
+      .map((message) => ({
+        role: message.role === "assistant" ? "model" : "user",
+        parts: [{ text: message.content }],
+      }));
+
+    if (contents.length === 0) {
+      throw new AIProviderError("No customer message was provided to Gemini.");
+    }
+
+    let response: Response;
+    try {
+      response = await fetch(
+        `${GEMINI_API_BASE}/${encodeURIComponent(this.model)}:generateContent`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            // Header-based auth avoids putting the key in URLs and logs.
+            "x-goog-api-key": this.apiKey,
+          },
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: buildSystemPrompt(input.context) }],
+            },
+            contents,
+            generationConfig: {
+              temperature: 0.3,
+              maxOutputTokens: 700,
+              candidateCount: 1,
+            },
+          }),
+          signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+          cache: "no-store",
+        }
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "unknown network error";
+      throw new AIProviderError(`Could not reach Gemini: ${message}`);
+    }
+
+    const payload = (await response.json().catch(() => null)) as GeminiResponse | null;
+
+    if (!response.ok) {
+      const detail = payload?.error?.message;
+      throw new AIProviderError(
+        `Gemini request failed (${response.status})${detail ? `: ${detail}` : ""}`,
+        response.status
+      );
+    }
+
+    const reply = payload?.candidates?.[0]?.content?.parts
+      ?.map((part) => part.text ?? "")
+      .join("")
+      .trim();
+
+    if (!reply) {
+      const reason =
+        payload?.promptFeedback?.blockReason ?? payload?.candidates?.[0]?.finishReason;
+      throw new AIProviderError(
+        `Gemini returned no reply${reason ? ` (${reason})` : ""}.`
+      );
+    }
+
+    return {
+      reply,
+      provider: this.id,
+      providerLabel: this.label,
+      configured: true,
+      source: "ai",
+      note: `Answered live by ${this.label} using this business's knowledge.`,
+    };
+  }
+}
+
+function getGeminiConfig(): { apiKey: string; model: string } | null {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) return null;
+  return {
+    apiKey,
+    model: process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL,
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -133,13 +249,15 @@ let cachedProvider: AIProvider | null = null;
 
 /**
  * Returns the active AI provider.
- * Currently ALWAYS the MockResponseProvider - no external AI API is
- * integrated anywhere in this application. Swap in a real provider class
- * here when you are ready; the rest of the app needs zero changes.
+ * Gemini is used when GEMINI_API_KEY is configured; otherwise the existing
+ * deterministic mock provider remains active so the app still works locally.
  */
 export function getAIProvider(): AIProvider {
   if (!cachedProvider) {
-    cachedProvider = new MockResponseProvider();
+    const gemini = getGeminiConfig();
+    cachedProvider = gemini
+      ? new GeminiProvider(gemini.apiKey, gemini.model)
+      : new MockResponseProvider();
   }
   return cachedProvider;
 }
